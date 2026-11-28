@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.3](https://github.com/Sallvainian/Pack-Manager/compare/v1.0.2...v1.0.3) (2026-11-28)
+
+
+### Bug Fixes
+
+* **rustup:** treat `rustup check` exit 100 as updates available ([f802fdc](https://github.com/Sallvainian/Pack-Manager/commit/f802fdcb67850f50df1347d63b50a02b260b30ac))
+
 ## [1.0.2](https://github.com/Sallvainian/Pack-Manager/compare/v1.0.1...v1.0.2) (2026-08-18)
 
 
