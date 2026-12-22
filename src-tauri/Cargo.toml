@@ -1,6 +1,6 @@
 [package]
 name = "pack-manager"
-version = "1.0.4"
+version = "1.0.5"
 description = "Pack-Manager"
 authors = ["sallvain"]
 edition = "2021"

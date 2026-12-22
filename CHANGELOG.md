@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.5](https://github.com/Sallvainian/Pack-Manager/compare/v1.0.4...v1.0.5) (2026-12-22)
+
+
+### Bug Fixes
+
+* guard quits while operations are active ([#48](https://github.com/Sallvainian/Pack-Manager/issues/48)) ([2258dd4](https://github.com/Sallvainian/Pack-Manager/commit/2258dd42e05c2f8dead2bc57618234cbecfbad2b))
+
 ## [1.0.4](https://github.com/Sallvainian/Pack-Manager/compare/v1.0.3...v1.0.4) (2026-12-22)
 
 
