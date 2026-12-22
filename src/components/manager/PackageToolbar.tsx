@@ -17,6 +17,7 @@ export interface PackageToolbarProps {
   managerId: ManagerId;
   installedCount: number;
   outdatedCount: number;
+  restrictedCount: number;
   selectionCount: number;
   onUpgradeSelected: () => void;
   onUpgradeAll: () => void;
@@ -26,6 +27,7 @@ export function PackageToolbar({
   managerId,
   installedCount,
   outdatedCount,
+  restrictedCount,
   selectionCount,
   onUpgradeSelected,
   onUpgradeAll,
@@ -77,6 +79,7 @@ export function PackageToolbar({
       <div className="ml-auto flex items-center gap-3">
         <span className="text-[11px] uppercase tracking-wide text-text-muted">
           {installedCount} installed · {outdatedCount} outdated
+          {restrictedCount > 0 && ` · ${restrictedCount} restricted`}
         </span>
         {selectionCount > 0 && (
           <Button variant="secondary" size="sm" onClick={onUpgradeSelected}>

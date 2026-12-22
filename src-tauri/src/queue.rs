@@ -3507,6 +3507,37 @@ mod tests {
     }
 
     #[test]
+    fn uv_version_restrictions_apply_to_bulk_and_explicit_upgrades() {
+        let report = machine_report();
+        let mut tools = crate::managers::parse::uv::parse_tool_list_outdated(
+            &crate::process::fake::fixture("uv_tool_list_outdated_2026-12-21.txt"),
+        );
+        tools.push(pkg(PackageKind::Tool, "ruff", "0.15.20", "0.15.22", true));
+        let snapshots = [snap(ManagerId::Uv, tools)];
+        let busy = BTreeSet::new();
+        let stale = BTreeSet::new();
+        let sources = empty_sources(&report, &snapshots, &busy, &stale);
+        let mut req = PlanRequest {
+            selection: None,
+            include_self_updates: false,
+            include_greedy_casks: false,
+        };
+        let plan = build_upgrade_plan(&req, &sources);
+        assert_eq!(plan.groups.len(), 1);
+        assert_eq!(
+            plan.groups[0].commands[0].argv_preview,
+            "uv tool upgrade ruff"
+        );
+        req.selection = Some(vec![PlanSelection {
+            manager_id: ManagerId::Uv,
+            package_id: "tool:mlx-audio".into(),
+        }]);
+        let plan = build_upgrade_plan(&req, &sources);
+        assert!(plan.groups.is_empty());
+        assert_eq!(plan.excluded[0].reason, ExcludeReason::Pinned);
+    }
+
+    #[test]
     fn plan_builder_previews_exact_argv_and_excludes_pinned_and_greedy() {
         let report = machine_report();
         let snapshots = machine_snapshots();

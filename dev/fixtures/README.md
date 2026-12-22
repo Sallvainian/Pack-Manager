@@ -54,6 +54,7 @@ and a retirement condition documented below.
 | `uv_tool_list_2026-07-21.txt` | `uv tool list` | First line is a `warning:` for a broken tool env: `` warning: Tool `aider-chat` environment not found (run `uv tool install aider-chat --reinstall` to reinstall) `` → HealthIssue + fix command. 12 tools. |
 | `uv_tool_list_outdated.txt` | `uv tool list --outdated` | **0 bytes** — empty output means clean, not an error. |
 | `uv_tool_list_outdated_2026-07-23.txt` | `uv tool list --outdated` with mise-managed uv 0.11.30 | One outdated parent row: `claude-code-tools v1.19.0 [latest: 1.19.2]`, followed by its 17 `- exe` child rows. Child rows are executable metadata, not independently upgradable packages. |
+| `uv_tool_list_outdated_2026-12-21.txt` | `uv tool list --outdated --show-version-specifiers` | uv reports `mlx-audio` 0.5.9 with `[required: >=0.5.7, <0.6]` and a published release of 0.6.13 outside this range. |
 | `rustup_check.txt` | `rustup check` | Both toolchain and self up to date, with **both colon spacings** in one file: `up to date: 1.97.1 (…)` and `up to date : 1.29.0`. The `\s*:\s*` in the regex is load-bearing. |
 | `rustup_check_2026-07-21.txt` | `rustup check` | Outdated: toolchain `stable-aarch64-apple-darwin 1.94.0 → 1.97.1`; self `rustup 1.28.2 → 1.29.0`. Commit hashes/dates → meta. |
 | `rustup_check_2026-12-21.txt` | `rustup check` | From the 20:59:47 UTC refresh log. Both lines use lowercase `update available`, with a space before the colon only on the rustup line. |

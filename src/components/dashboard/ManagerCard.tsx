@@ -10,7 +10,7 @@ import { errorCopy, stderrTail } from "../../lib/errors";
 import type { ManagerInfo, PlanSelection } from "../../lib/ipc/types";
 import { useManagerPhase } from "../../store";
 import { useManagersStore } from "../../store/managers";
-import { isSelectable, outdatedCount, usePackagesStore } from "../../store/packages";
+import { isSelectable, isVersionRestricted, outdatedCount, usePackagesStore } from "../../store/packages";
 import { useUiStore } from "../../store/ui";
 import { Button } from "../primitives/Button";
 import { CopyableCommand } from "../primitives/CopyableCommand";
@@ -43,6 +43,7 @@ export function ManagerCard({ info }: ManagerCardProps) {
 
   const busy = phase === "refreshing" || phase === "busy";
   const outdated = outdatedCount(snapshot);
+  const restricted = snapshot?.packages.filter(isVersionRestricted).length ?? 0;
 
   function view() {
     navigate({ kind: "manager", managerId: info.id });
@@ -193,6 +194,10 @@ export function ManagerCard({ info }: ManagerCardProps) {
                   update{outdated === 1 ? "" : "s"} available
                 </span>
               </>
+            ) : restricted > 0 ? (
+              <span className="text-[15px] font-semibold text-text-secondary">
+                {restricted} restricted update{restricted === 1 ? "" : "s"}
+              </span>
             ) : (
               <span className="flex items-center gap-1.5 text-[15px] font-semibold text-success">
                 ✓ Up to date

@@ -273,7 +273,11 @@ export function UpgradePlanSheet({ plan: initialPlan }: UpgradePlanSheetProps) {
                 {plan.excluded.map((e) => (
                   <li key={`${e.managerId}:${e.packageId}`} className="text-[12px] text-text-secondary">
                     <span className="font-mono">{packageName(e.packageId)}</span>
-                    <span className="text-text-muted"> — {REASON_LABEL[e.reason]}</span>
+                    <span className="text-text-muted">
+                      {" — "}{e.managerId === "uv" && e.reason === "pinned"
+                        ? "version restricted"
+                        : REASON_LABEL[e.reason]}
+                    </span>
                   </li>
                 ))}
               </ul>

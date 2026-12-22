@@ -48,8 +48,8 @@ export const usePackagesStore = create<PackagesState>((set) => ({
     set((s) => {
       const stale = { ...s.stale };
       delete stale[id];
-      // Drop selected ids that no longer exist in the fresh snapshot.
-      const present = new Set(snapshot.packages.map((p) => p.id));
+      // A refresh can also make an existing selection ineligible.
+      const present = new Set(snapshot.packages.filter(isSelectable).map((p) => p.id));
       const prev = s.selection[id];
       const selection = { ...s.selection };
       if (prev) selection[id] = new Set([...prev].filter((pid) => present.has(pid)));
@@ -115,10 +115,17 @@ export const usePackagesStore = create<PackagesState>((set) => ({
   reset: () => set(initial()),
 }));
 
-/** Outdated count for a manager (the manager's verdict; greedy casks excluded). */
+/** uv reports the newest published release even when its install rules exclude it. */
+export function isVersionRestricted(pkg: Package): boolean {
+  return pkg.kind === "tool" && pkg.pinned;
+}
+
+/** Exclude greedy casks and uv releases outside the installed version range. */
 export function outdatedCount(snapshot: ManagerSnapshot | undefined): number {
   if (!snapshot) return 0;
-  return snapshot.packages.filter((p) => p.outdated && p.kind !== "caskGreedy").length;
+  return snapshot.packages.filter(
+    (p) => p.outdated && p.kind !== "caskGreedy" && !isVersionRestricted(p),
+  ).length;
 }
 
 /** Selectable = outdated, not pinned, not a greedy cask (SPEC §F3/§F5). */

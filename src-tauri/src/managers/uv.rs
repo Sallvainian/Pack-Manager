@@ -2,7 +2,7 @@
 //! via `parse::uv`).
 //!
 //! Refresh: `uv tool list` (60s; `warning:` lines from either stream become
-//! `HealthIssue`s) → `uv tool list --outdated` (120s; populated parent rows
+//! `HealthIssue`s) → `uv tool list --outdated --show-version-specifiers` (120s; populated parent rows
 //! include installed/latest versions and executable child rows are ignored;
 //! empty stdout is clean).
 
@@ -54,8 +54,13 @@ impl ManagerAdapter for UvAdapter {
                 phase_label: None,
             },
             PlannedCommand {
-                label: "uv tool list --outdated",
-                argv: vec!["tool".into(), "list".into(), "--outdated".into()],
+                label: "uv tool list --outdated --show-version-specifiers",
+                argv: vec![
+                    "tool".into(),
+                    "list".into(),
+                    "--outdated".into(),
+                    "--show-version-specifiers".into(),
+                ],
                 timeout: Timeout::Absolute(Duration::from_secs(120)),
                 extra_env: vec![],
                 phase_label: None,
@@ -179,8 +184,11 @@ mod tests {
         // Fixture line 1: warning: Tool `aider-chat` environment not found …
         fake.on("uv", &["tool", "list"])
             .fixture("uv_tool_list_2026-07-21.txt");
-        fake.on("uv", &["tool", "list", "--outdated"])
-            .fixture("uv_tool_list_outdated.txt"); // 0-byte = clean
+        fake.on(
+            "uv",
+            &["tool", "list", "--outdated", "--show-version-specifiers"],
+        )
+        .fixture("uv_tool_list_outdated.txt"); // 0-byte = clean
 
         let adapter = UvAdapter;
         let plan = adapter.refresh_plan(&present(), &Settings::default());
@@ -212,8 +220,11 @@ mod tests {
     async fn populated_outdated_capture_preserves_inventory_metadata_without_bogus_rows() {
         let fake = FakeRunner::new();
         fake.on("uv", &["tool", "list"]).fixture("uv_tool_list.txt");
-        fake.on("uv", &["tool", "list", "--outdated"])
-            .fixture("uv_tool_list_outdated_2026-07-23.txt");
+        fake.on(
+            "uv",
+            &["tool", "list", "--outdated", "--show-version-specifiers"],
+        )
+        .fixture("uv_tool_list_outdated_2026-07-23.txt");
 
         let adapter = UvAdapter;
         let plan = adapter.refresh_plan(&present(), &Settings::default());

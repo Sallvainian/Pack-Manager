@@ -5,7 +5,8 @@
 //!   `HealthIssue`s. A parenthetical command is only made runnable when it
 //!   passes the strict backend parser and allowlist.
 //! - `uv tool list --outdated` — parent lines use
-//!   `name vINSTALLED [latest: LATEST]`; `- exe` child lines are ignored
+//!   `name vINSTALLED [required: RANGE] [latest: LATEST]` (range optional).
+//!   Executable child lines are ignored
 //!   because the inventory parser already owns executable metadata. Empty
 //!   output is clean, and unknown parent suffixes degrade to `latest: null`
 //!   (UI shows "update available", never a fabricated delta).
@@ -45,7 +46,7 @@ static TOOL_RE: LazyLock<Regex> =
 
 /// Verified populated `uv tool list --outdated` parent row.
 static OUTDATED_TOOL_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?P<name>\S+)\s+v(?P<installed>\S+)\s+\[latest:\s*(?P<latest>[^\]\s]+)\]$")
+    Regex::new(r"^(?P<name>\S+)\s+v(?P<installed>\S+)\s+(?:\[required:\s*(?P<required>[^\]]+)\]\s+)?\[latest:\s*(?P<latest>[^\]\s]+)\]$")
         .unwrap()
 });
 
@@ -150,6 +151,57 @@ fn finalize(mut pkg: Package, exes: Vec<String>) -> Package {
     pkg
 }
 
+/// Only mark a restriction when a clause demonstrably excludes the published
+/// release. Leave unfamiliar versions (e.g. dev builds) to uv. Compare numeric
+/// components with zero padding, so 0.6 equals 0.6.0 and 0.10 exceeds 0.9.
+fn excludes_release(required: &str, latest: &str) -> bool {
+    fn components(s: &str) -> Option<Vec<u64>> {
+        s.split('.').map(|n| n.parse().ok()).collect()
+    }
+
+    let Some(release) = components(latest) else {
+        return false;
+    };
+    required.split(',').any(|clause| {
+        let clause = clause.trim();
+        let (op, value) = clause.split_at(
+            clause
+                .find(|c: char| !matches!(c, '<' | '>' | '=' | '!' | '~'))
+                .unwrap_or(clause.len()),
+        );
+        let value = value.trim();
+        let wildcard = value.strip_suffix(".*");
+        let Some(bound) = components(wildcard.unwrap_or(value)) else {
+            return false;
+        };
+        let width = release.len().max(bound.len());
+        let at = |v: &[u64], i| v.get(i).copied().unwrap_or(0);
+        let compare = |len| {
+            (0..len)
+                .map(|i| at(&release, i))
+                .cmp((0..len).map(|i| at(&bound, i)))
+        };
+        if wildcard.is_some() {
+            return match op {
+                "==" => !compare(bound.len()).is_eq(),
+                "!=" => compare(bound.len()).is_eq(),
+                _ => false,
+            };
+        }
+        let order = compare(width);
+        match op {
+            "<" => !order.is_lt(),
+            "<=" => order.is_gt(),
+            ">" => !order.is_gt(),
+            ">=" => order.is_lt(),
+            "==" => !order.is_eq(),
+            "!=" => order.is_eq(),
+            "~=" if bound.len() >= 2 => order.is_lt() || !compare(bound.len() - 1).is_eq(),
+            _ => false,
+        }
+    })
+}
+
 /// `uv tool list --outdated`. Empty = clean. Executable child rows are not
 /// packages and are ignored. Unknown parent suffixes degrade to `latest: null`.
 pub fn parse_tool_list_outdated(stdout: &str) -> Vec<Package> {
@@ -170,6 +222,10 @@ pub fn parse_tool_list_outdated(stdout: &str) -> Vec<Package> {
             if !SAFE_TOOL_NAME_RE.is_match(&c["name"]) {
                 continue;
             }
+            let restriction = c
+                .name("required")
+                .map(|m| m.as_str().trim())
+                .filter(|required| excludes_release(required, &c["latest"]));
             out.push(Package {
                 id: make_id(PackageKind::Tool, &c["name"]),
                 name: c["name"].to_string(),
@@ -177,8 +233,11 @@ pub fn parse_tool_list_outdated(stdout: &str) -> Vec<Package> {
                 installed: Some(c["installed"].to_string()),
                 latest: Some(c["latest"].to_string()),
                 outdated: true,
-                pinned: false,
-                meta: None,
+                pinned: restriction.is_some(),
+                meta: restriction.map(|required| PackageMeta {
+                    pinned_version: Some(required.to_owned()),
+                    ..PackageMeta::default()
+                }),
             });
             continue;
         }
@@ -366,6 +425,48 @@ mod tests {
         assert_eq!(cct.latest.as_deref(), Some("1.19.2"));
         assert!(cct.outdated);
         assert!(!rows.iter().any(|package| package.id == "tool:-"));
+    }
+
+    #[test]
+    fn uv_restricted_release_preserves_published_version_and_executables() {
+        let data = read_fixture("uv_tool_list_outdated_2026-12-21.txt");
+        let inventory = parse_tool_list("mlx-audio v0.5.9\n- mlx_audio.server\n", "");
+        let rows = super::super::merge_inventory_overlay(
+            inventory.packages,
+            parse_tool_list_outdated(&data),
+        );
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row.id, "tool:mlx-audio");
+        assert_eq!(row.latest.as_deref(), Some("0.6.13"));
+        assert!(row.outdated && row.pinned);
+        let meta = row.meta.as_ref().unwrap();
+        assert_eq!(meta.pinned_version.as_deref(), Some(">=0.5.7, <0.6"));
+        assert_eq!(meta.executables.as_ref().unwrap(), &["mlx_audio.server"]);
+    }
+
+    #[test]
+    fn uv_limits_only_block_releases_outside_the_allowed_range() {
+        for (range, latest, blocked) in [
+            (">=0.5.7, <0.6", "0.5.10", false),
+            ("<0.6", "0.6.0", true),
+            ("<=0.6", "0.6.0", false),
+            (">=0.9", "0.10", false),
+            ("==0.5.9", "0.5.10", true),
+            ("==0.5.*", "0.5.10", false),
+            ("!=0.5.*", "0.5.10", true),
+            ("~=0.5.7", "0.6.0", true),
+            ("~=0.5", "0.6.0", false),
+            ("unknown", "0.6.0", false),
+            ("<0.6", "0.5.10.dev0", false),
+        ] {
+            let rows = parse_tool_list_outdated(&format!(
+                "tool v0.5.9 [required: {range}] [latest: {latest}]"
+            ));
+            assert_eq!(rows[0].pinned, blocked, "{range} with {latest}");
+            assert_eq!(rows[0].latest.as_deref(), Some(latest));
+            assert!(rows[0].outdated);
+        }
     }
 
     #[test]
