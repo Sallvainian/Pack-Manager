@@ -24,7 +24,7 @@ pub struct RustupCheck {
 
 static CHECK_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"^(?P<name>\S+)\s+-\s+(?:Update available\s*:\s*(?P<from>\S+).*?->\s*(?P<to>\S+)|up to date\s*:\s*(?P<cur>\S+))",
+        r"^(?P<name>\S+)\s+-\s+(?:[Uu]pdate available\s*:\s*(?P<from>\S+).*?->\s*(?P<to>\S+)|up to date\s*:\s*(?P<cur>\S+))",
     )
     .unwrap()
 });
@@ -132,6 +132,22 @@ mod tests {
         let s = check.self_status.expect("rustup self line");
         assert_eq!(s.installed.as_deref(), Some("1.28.2"));
         assert_eq!(s.latest.as_deref(), Some("1.29.0"));
+        assert!(s.update_available);
+    }
+
+    #[test]
+    fn rustup_check_lowercase_updates_yield_toolchain_and_self() {
+        let check = parse_check(&read_fixture("rustup_check_2026-12-21.txt")).expect("parse");
+        assert_eq!(check.packages.len(), 1);
+        let tc = &check.packages[0];
+        assert_eq!(tc.name, "stable-aarch64-apple-darwin");
+        assert_eq!(tc.installed.as_deref(), Some("1.100.0"));
+        assert_eq!(tc.latest.as_deref(), Some("1.100.1"));
+        assert!(tc.outdated);
+
+        let s = check.self_status.expect("rustup self line");
+        assert_eq!(s.installed.as_deref(), Some("1.29.3"));
+        assert_eq!(s.latest.as_deref(), Some("1.29.4"));
         assert!(s.update_available);
     }
 

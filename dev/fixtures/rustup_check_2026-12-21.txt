@@ -1,0 +1,2 @@
+stable-aarch64-apple-darwin - update available: 1.100.0 (0ef1bc386 2026-11-09) -> 1.100.1 (20ddd0171 2026-11-25)
+rustup - update available : 1.29.3 -> 1.29.4
