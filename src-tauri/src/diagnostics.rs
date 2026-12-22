@@ -233,7 +233,10 @@ mod tests {
         );
 
         let mut archive = zip::ZipArchive::new(std::fs::File::open(&zip_path).unwrap()).unwrap();
-        let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+        let names: Vec<String> = archive
+            .file_names()
+            .map(|n| n.unwrap().into_owned())
+            .collect();
         assert!(names.contains(&"report.json".to_string()));
         assert!(names.contains(&"operations.jsonl".to_string()));
         let log_names: Vec<&String> = names.iter().filter(|n| n.starts_with("logs/")).collect();
@@ -305,7 +308,10 @@ mod tests {
         .unwrap();
 
         let mut archive = zip::ZipArchive::new(std::fs::File::open(&zip_path).unwrap()).unwrap();
-        let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+        let names: Vec<String> = archive
+            .file_names()
+            .map(|n| n.unwrap().into_owned())
+            .collect();
         assert!(
             names.contains(&"operations/2026-07-22T10-00-00_op00_npm_upgrade.log".to_string()),
             "real transcript still ships"
@@ -326,7 +332,7 @@ mod tests {
         use std::io::Read;
         for i in 0..archive.len() {
             let mut f = archive.by_index(i).unwrap();
-            let name = f.name().to_string();
+            let name = f.name().unwrap().into_owned();
             let mut body = String::new();
             f.read_to_string(&mut body).unwrap();
             assert!(!body.contains("hunter2"), "secret bytes leaked into {name}");
@@ -377,7 +383,10 @@ mod tests {
         )
         .unwrap();
         let archive = zip::ZipArchive::new(std::fs::File::open(&zip_path).unwrap()).unwrap();
-        let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+        let names: Vec<String> = archive
+            .file_names()
+            .map(|n| n.unwrap().into_owned())
+            .collect();
         assert_eq!(names, vec!["report.json".to_string()]);
     }
 }
