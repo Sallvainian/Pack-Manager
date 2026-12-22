@@ -68,3 +68,6 @@ docs/.archive/
 .bmad-loop/
 .codex/
 _bmad/render/
+
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
