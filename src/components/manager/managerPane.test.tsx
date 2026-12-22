@@ -58,6 +58,49 @@ describe("select_all_respects_filter_and_never_greedy_or_pinned", () => {
   });
 });
 
+describe("uv version restrictions", () => {
+  const restricted = {
+    ...uvSnapshot.packages[0],
+    id: "tool:mlx-audio",
+    name: "mlx-audio",
+    installed: "0.5.9",
+    latest: "0.6.13",
+    pinned: true,
+    meta: { pinnedVersion: ">=0.5.7, <0.6", executables: ["mlx_audio.server"] },
+  };
+
+  it("explains the limit and drops a selection that became restricted on refresh", () => {
+    const store = usePackagesStore.getState();
+    store.setSnapshot("uv", { ...uvSnapshot, packages: [{ ...restricted, pinned: false }] });
+    store.toggleSelect("uv", restricted.id);
+    store.setSnapshot("uv", { ...uvSnapshot, packages: [restricted] });
+    render(<ManagerPane managerId="uv" />);
+
+    expect(screen.getByText("Version restricted")).toBeInTheDocument();
+    expect(screen.getByText(">=0.5.7, <0.6")).toBeInTheDocument();
+    expect(screen.getByText("0.6.13")).toBeInTheDocument();
+    expect(screen.getByText(/0 outdated · 1 restricted/)).toBeInTheDocument();
+    expect(screen.queryByText(/brew unpin|update available/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Upgrade/ })).not.toBeInTheDocument();
+    const box = screen.getByLabelText("Select mlx-audio");
+    expect(box).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(box);
+    expect(box).not.toBeChecked();
+    expect(usePackagesStore.getState().selection.uv?.size).toBe(0);
+  });
+
+  it("only counts and selects the eligible tool in a mixed list", () => {
+    usePackagesStore.getState().setSnapshot("uv", {
+      ...uvSnapshot,
+      packages: [...uvSnapshot.packages, restricted],
+    });
+    render(<ManagerPane managerId="uv" />);
+    expect(screen.getByText("Upgrade all (1)")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Select all visible packages"));
+    expect([...usePackagesStore.getState().selection.uv!]).toEqual(["tool:ruff"]);
+  });
+});
+
 describe("outdated_only_toggle_default_behavior", () => {
   it("defaults to outdated-only and reveals up-to-date rows when toggled off", () => {
     usePackagesStore.getState().setSnapshot("mise", miseSnapshot);

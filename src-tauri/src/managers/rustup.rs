@@ -142,9 +142,15 @@ impl ManagerAdapter for RustupAdapter {
         }
     }
 
-    fn classify_exit(&self, _cmd: &PlannedCommand, out: &CommandOutput) -> ExitClass {
+    fn classify_exit(&self, cmd: &PlannedCommand, out: &CommandOutput) -> ExitClass {
         match out.exit_code {
             Some(0) => ExitClass::Success,
+            // `rustup check` exits 100 when at least one update is available
+            // (documented in `rustup check --help`); the parser reads the
+            // output as usual.
+            Some(100) if cmd.argv.first().map(String::as_str) == Some("check") => {
+                ExitClass::ExpectedNonZero
+            }
             _ => ExitClass::Failure,
         }
     }
@@ -251,6 +257,28 @@ mod tests {
         assert_eq!(plan.len(), 2);
         assert_eq!(plan[0].argv, vec!["toolchain", "list"]);
         assert_eq!(plan[1].argv, vec!["check"]);
+    }
+
+    #[test]
+    fn check_exit_100_means_updates_available_not_failure() {
+        let plan = RustupAdapter.refresh_plan(&present(), &Settings::default());
+        let with_code = |code| CommandOutput {
+            exit_code: Some(code),
+            ..out("")
+        };
+        assert_eq!(
+            RustupAdapter.classify_exit(&plan[1], &with_code(100)),
+            ExitClass::ExpectedNonZero
+        );
+        assert_eq!(
+            RustupAdapter.classify_exit(&plan[1], &with_code(1)),
+            ExitClass::Failure
+        );
+        // Exit 100 only has that meaning for `rustup check`.
+        assert_eq!(
+            RustupAdapter.classify_exit(&plan[0], &with_code(100)),
+            ExitClass::Failure
+        );
     }
 
     #[test]

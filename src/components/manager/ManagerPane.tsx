@@ -19,7 +19,7 @@ import {
 import type { ManagerId, Package, PlanSelection } from "../../lib/ipc/types";
 import { managerInfo, useManagersStore } from "../../store/managers";
 import { activeOps, useOperationsStore } from "../../store/operations";
-import { isSelectable, usePackagesStore } from "../../store/packages";
+import { isSelectable, isVersionRestricted, outdatedCount, usePackagesStore } from "../../store/packages";
 import { useUiStore } from "../../store/ui";
 import { Button } from "../primitives/Button";
 import { CopyableCommand } from "../primitives/CopyableCommand";
@@ -107,7 +107,8 @@ export function ManagerPane({ managerId }: ManagerPaneProps) {
   const orderedSelectable = visibleMain.filter(isSelectable).map((p) => p.id);
 
   const installedCount = mainPackages.length;
-  const outdatedTotal = mainPackages.filter((p) => p.outdated).length;
+  const outdatedTotal = outdatedCount(snapshot);
+  const restrictedCount = mainPackages.filter(isVersionRestricted).length;
   const selectionCount = selection.size;
   const highlightId = highlight?.managerId === managerId ? highlight.packageId : undefined;
 
@@ -232,6 +233,7 @@ export function ManagerPane({ managerId }: ManagerPaneProps) {
               managerId={managerId}
               installedCount={installedCount}
               outdatedCount={outdatedTotal}
+              restrictedCount={restrictedCount}
               selectionCount={selectionCount}
               onUpgradeSelected={upgradeSelected}
               onUpgradeAll={upgradeAll}

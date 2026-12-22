@@ -9,6 +9,7 @@
  */
 import type { MouseEvent } from "react";
 import type { ManagerId, Package } from "../../lib/ipc/types";
+import { isVersionRestricted } from "../../store/packages";
 import { Spinner } from "../primitives/Spinner";
 import { Tooltip } from "../primitives/Tooltip";
 import { StatusBadge, type RowOpState } from "./StatusBadge";
@@ -53,11 +54,15 @@ export function PackageRow({
   const executables = pkg.meta?.executables ?? [];
   const canExpand = executables.length > 0;
   const upgrading = opState === "upgrading";
+  const restricted = isVersionRestricted(pkg);
+  const restrictionReason = restricted
+    ? `This installation requires ${pkg.meta?.pinnedVersion}. Version ${pkg.latest} is outside that range.`
+    : undefined;
   const showUpgradeButton =
     pkg.outdated && !pkg.pinned && pkg.kind !== "caskGreedy";
 
   function onCheckboxClick(e: MouseEvent<HTMLInputElement>) {
-    if (!selectable || upgrading) return;
+    if (restricted || !selectable || upgrading) return;
     // `checked` remains controlled by the store. Do not prevent the native
     // checkbox action: browsers roll it back after the React commit when a
     // click is cancelled, leaving the DOM out of sync with the store.
@@ -67,7 +72,7 @@ export function PackageRow({
 
   const checkboxDisabled = !selectable || upgrading;
   const checkboxTitle = pkg.pinned
-    ? `Pinned in Homebrew — run \`brew unpin ${pkg.name}\` to upgrade`
+    ? restrictionReason ?? `Pinned in Homebrew — run \`brew unpin ${pkg.name}\` to upgrade`
     : !pkg.outdated
       ? "Already up to date"
       : upgrading
@@ -89,15 +94,17 @@ export function PackageRow({
         <input
           type="checkbox"
           checked={selected}
-          disabled={checkboxDisabled}
+          disabled={checkboxDisabled && !restricted}
+          aria-disabled={restricted || undefined}
           onChange={() => {}}
           onClick={onCheckboxClick}
           title={checkboxTitle}
           aria-label={`Select ${pkg.name}`}
           className={[
-            "h-4 w-4 shrink-0 cursor-pointer rounded-[4px] border border-border-strong bg-bg-raised accent-accent",
+            "h-4 w-4 shrink-0 rounded-[4px] border border-border-strong bg-bg-raised accent-accent",
             "focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-1",
             "disabled:cursor-not-allowed disabled:opacity-40",
+            restricted ? "cursor-not-allowed opacity-40" : "cursor-pointer",
           ].join(" ")}
         />
       </div>
@@ -153,22 +160,27 @@ export function PackageRow({
         {pkg.installed ?? "—"}
       </div>
 
-      <div role="cell" className="w-[216px] shrink-0 pt-0.5">
+      <div role="cell" className="w-[216px] shrink-0 pt-0.5" title={restrictionReason}>
         <VersionDelta
           installed={pkg.installed}
           latest={pkg.latest}
-          outdated={pkg.outdated}
+          outdated={pkg.outdated && !restricted}
         />
+        {restricted && (
+          <div className="truncate text-[11px] text-text-secondary">
+            Requires <span className="font-mono">{pkg.meta?.pinnedVersion}</span>
+          </div>
+        )}
       </div>
 
-      <div role="cell" className="w-[150px] shrink-0 pt-0.5">
+      <div role="cell" className="w-[150px] shrink-0 pt-0.5" title={restrictionReason}>
         <StatusBadge pkg={pkg} opState={opState} />
       </div>
 
       <div role="cell" className="flex w-[90px] shrink-0 justify-end pt-0.5">
         {upgrading ? (
           <Spinner size={14} label={`Upgrading ${pkg.name}`} />
-        ) : pkg.pinned ? (
+        ) : pkg.pinned && !restricted ? (
           <Tooltip content={`Run \`brew unpin ${pkg.name}\` to upgrade`}>
             <span className="text-[11px] uppercase tracking-wide text-text-muted">
               pinned

@@ -6,6 +6,7 @@
  * status; the ManagerPane derives `opState` from the operations store.
  */
 import type { Package } from "../../lib/ipc/types";
+import { isVersionRestricted } from "../../store/packages";
 import { Chip, type ChipTone } from "../primitives/Chip";
 import { Spinner } from "../primitives/Spinner";
 
@@ -26,6 +27,9 @@ export function StatusBadge({ pkg, opState }: StatusBadgeProps) {
   }
   if (opState === "queued") {
     return <Chip tone="neutral">Queued</Chip>;
+  }
+  if (isVersionRestricted(pkg)) {
+    return <Chip tone="neutral">Version restricted</Chip>;
   }
   if (pkg.pinned) {
     return <Chip tone="neutral">Pinned</Chip>;

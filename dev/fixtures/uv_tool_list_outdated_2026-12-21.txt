@@ -1,0 +1,7 @@
+mlx-audio v0.5.9 [required: >=0.5.7, <0.6] [latest: 0.6.13]
+- mlx_audio.convert
+- mlx_audio.music.generate
+- mlx_audio.server
+- mlx_audio.sts.generate
+- mlx_audio.stt.generate
+- mlx_audio.tts.generate
