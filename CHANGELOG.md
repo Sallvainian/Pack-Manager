@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.4](https://github.com/Sallvainian/Pack-Manager/compare/v1.0.3...v1.0.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **rustup:** recognize lowercase "update available" lines ([4e0c7a6](https://github.com/Sallvainian/Pack-Manager/commit/4e0c7a6bced3e46f1b0fd5a00ece7fa6ffb9e186))
+* **uv:** stop offering updates a tool's version limits rule out ([8cb3e80](https://github.com/Sallvainian/Pack-Manager/commit/8cb3e809b1e2ccca96261947a2f2c234dfc949ec))
+
 ## [1.0.3](https://github.com/Sallvainian/Pack-Manager/compare/v1.0.2...v1.0.3) (2026-11-28)
 
 
